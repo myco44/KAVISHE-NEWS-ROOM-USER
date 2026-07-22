@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kavishe News Room</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js"></script>
+
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .watermark-box {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 3px 8px;
+            border-radius: 6px;
+            pointer-events: none;
+        }
+        .watermark-text {
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen pb-20">
+
+    <audio id="newsAudio" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+    <!-- 1. AUTH SCREEN (LOGIN & REGISTER) -->
+    <div id="authScreen" class="fixed inset-0 bg-slate-900 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl my-auto">
+            
+            <!-- BOX 2: TANGAZO LA KULIPIA NJE YA APP (RED BANNER JUU YA LOGIN) -->
+            <div id="outerAdBox" class="hidden bg-red-600 text-white p-3 rounded-xl shadow-lg border-2 border-red-700 animate-pulse">
+                <div class="flex items-center justify-between">
+                    <span class="text-[9px] font-black uppercase tracking-widest bg-white text-red-600 px-2 py-0.5 rounded">ILAN / TANGAZO</span>
+                    <span class="text-xs">⚠️</span>
+                </div>
+                <h4 id="outerAdTitle" class="text-xs font-extrabold mt-1">Taarifa ya Kulipia</h4>
+                <p id="outerAdDesc" class="text-[10px] text-red-100 mt-0.5">Kamilisha malipo yako ili kuendelea kutumia huduma zetu.</p>
+                <a id="outerAdLink" href="#" target="_blank" rel="noopener noreferrer" class="mt-2 block text-center bg-white hover:bg-slate-100 text-red-600 font-bold py-1.5 rounded-lg text-xs shadow transition">
+                    👉 Bofya Hapa Kulipia / Kuangalia
+                </a>
+            </div>
+
+            <div class="text-center">
+                <h2 class="text-xl font-extrabold text-slate-900">KAVISHE <span class="text-blue-600">NEWS ROOM</span></h2>
+                <p class="text-xs text-slate-500 mt-1">Ingia kusoma habari za hivi karibuni</p>
+            </div>
+
+            <div class="flex bg-slate-100 p-1 rounded-xl">
+                <button id="tabLoginBtn" onclick="switchAuthTab('login')" class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-blue-600 shadow-sm transition">Ingia (Login)</button>
+                <button id="tabRegisterBtn" onclick="switchAuthTab('register')" class="flex-1 py-1.5 text-xs font-semibold text-slate-500 rounded-lg transition">Jisajili (Register)</button>
+            </div>
+
+            <!-- LOGIN -->
+            <div id="loginForm" class="space-y-3">
+                <div>
+                    <label class="text-[10px] font-bold text-slate-600 uppercase">Barua Pepe (Email):</label>
+                    <input type="email" id="loginEmail" placeholder="mfano@gmail.com" class="w-full bg-slate-50 border p-2.5 text-xs rounded-xl focus:outline-none focus:border-blue-600">
+                </div>
+                <button onclick="handleLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl text-xs transition">
+                    Ingia Kwenye App
+                </button>
+            </div>
+
+            <!-- REGISTER -->
+            <div id="registerForm" class="space-y-3 hidden">
+                <div>
+                    <label class="text-[10px] font-bold text-slate-600 uppercase">Jina Buono:</label>
+                    <input type="text" id="regName" placeholder="Mfano: Michael Kavishe" class="w-full bg-slate-50 border p-2.5 text-xs rounded-xl focus:outline-none focus:border-blue-600">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-600 uppercase">Barua Pepe (Email):</label>
+                    <input type="email" id="regEmail" placeholder="mfano@gmail.com" class="w-full bg-slate-50 border p-2.5 text-xs rounded-xl focus:outline-none focus:border-blue-600">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-600 uppercase">Namba ya Simu:</label>
+                    <input type="tel" id="regPhone" placeholder="0712345678" class="w-full bg-slate-50 border p-2.5 text-xs rounded-xl focus:outline-none focus:border-blue-600">
+                </div>
+                <button onclick="handleRegister()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl text-xs transition">
+                    Tengeneza Akaunti Mpya
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. BLOCKED SCREEN -->
+    <div id="blockedScreen" class="fixed inset-0 bg-red-950 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center space-y-3 shadow-2xl border-4 border-red-600">
+            <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto text-3xl font-bold">🚫</div>
+            <h2 class="text-lg font-bold text-slate-900">Akaunti Yako Imefungiwa!</h2>
+            <p id="blockMessageText" class="text-xs text-slate-600 font-medium bg-red-50 p-3 rounded-xl border border-red-200">Umemungiwa kutumia huduma hii.</p>
+            <button onclick="logout()" class="w-full bg-slate-900 text-white text-xs font-bold py-2.5 rounded-xl">Ondoka / Logout</button>
+        </div>
+    </div>
+
+    <!-- 3. MAIN APP INTERFACE -->
+    <div id="mainApp" class="hidden">
+        
+        <!-- HEADER -->
+        <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+            <div class="max-w-md mx-auto p-4 flex justify-between items-center">
+                <div>
+                    <h1 class="text-base font-extrabold tracking-wider">KAVISHE <span class="text-blue-500">NEWS</span></h1>
+                    <p id="userDisplayHeader" class="text-[9px] text-slate-400 italic">Karibu...</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="openFeedbackModal()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-full font-semibold transition">💬 Maoni</button>
+                    <button onclick="logout()" class="text-[10px] bg-red-600/80 hover:bg-red-600 text-white px-2.5 py-1.5 rounded-lg font-bold">Ondoka</button>
+                </div>
+            </div>
+
+            <!-- SEARCH BAR -->
+            <div class="px-3 pb-2 max-w-md mx-auto">
+                <div class="relative">
+                    <input type="text" id="searchInput" oninput="handleSearch()" placeholder="🔍 Tafuta habari yoyote..." class="w-full bg-slate-800 text-slate-100 placeholder-slate-400 text-xs px-3 py-2 rounded-xl border border-slate-700 focus:outline-none focus:border-blue-500">
+                    <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-2 text-slate-400 hover:text-white text-xs font-bold">✖</button>
+                </div>
+            </div>
+
+            <!-- CATEGORIES -->
+            <div class="bg-slate-800/90 border-t border-slate-700/60 px-3 py-2 overflow-x-auto no-scrollbar flex items-center gap-2">
+                <button onclick="filterCategory('Zote')" class="cat-btn bg-blue-600 text-white text-[11px] font-bold px-3 py-1 rounded-full whitespace-nowrap">Zote</button>
+                <button onclick="filterCategory('Siasa')" class="cat-btn bg-slate-700 text-slate-300 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap">Siasa</button>
+                <button onclick="filterCategory('Michezo')" class="cat-btn bg-slate-700 text-slate-300 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap">Michezo</button>
+                <button onclick="filterCategory('Burudani')" class="cat-btn bg-slate-700 text-slate-300 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap">Burudani</button>
+                <button onclick="filterCategory('Kimataifa')" class="cat-btn bg-slate-700 text-slate-300 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap">Kimataifa</button>
+                <button onclick="filterCategory('Teknolojia')" class="cat-btn bg-slate-700 text-slate-300 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap">Teknolojia</button>
+            </div>
+        </header>
+
+        <main class="max-w-md mx-auto p-3 space-y-3">
+
+            <!-- BOX 3: TANGAZO LA KULIPIA LA NDANI (TEXT KUTEMBEA JUU YA DASHBOARD) -->
+            <div id="innerAdBox" class="hidden bg-amber-500 text-slate-950 px-3 py-2 rounded-xl font-bold text-xs shadow flex items-center overflow-hidden">
+                <span class="bg-slate-900 text-amber-400 text-[9px] px-2 py-0.5 rounded font-black mr-2 whitespace-nowrap">TAARIFA:</span>
+                <marquee id="innerAdText" behavior="scroll" direction="left" scrollamount="3" class="w-full">
+                    Lipia huduma ya Premium kuendelea kupata habari bila kikomo!
+                </marquee>
+                <a id="innerAdLink" href="#" target="_blank" rel="noopener noreferrer" class="ml-2 bg-slate-900 text-white text-[10px] px-2.5 py-1 rounded-lg whitespace-nowrap">Lipia</a>
+            </div>
+
+            <!-- BOX 4: TANGAZO LA APP ZANGU + LINK (CHINI KIDOGO YA KULIPIA NDANI) -->
+            <div id="box4Container" class="hidden">
+                <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-3 rounded-2xl flex items-center justify-between shadow-md border border-blue-700/50">
+                    <div class="flex items-center gap-3">
+                        <img id="box4Icon" src="https://via.placeholder.com/80" class="w-11 h-11 rounded-xl object-cover bg-white p-0.5">
+                        <div>
+                            <span class="text-[8px] bg-blue-500 text-white font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider">App Mpya</span>
+                            <h4 id="box4Title" class="text-xs font-bold mt-0.5">Pakua App Yangu</h4>
+                            <p id="box4Desc" class="text-[10px] text-blue-200">Bofya hapa kupakua APK rasmi.</p>
+                        </div>
+                    </div>
+                    <a id="box4Link" href="#" target="_blank" rel="noopener noreferrer" class="bg-blue-500 hover:bg-blue-400 text-white text-[11px] font-black px-3 py-2 rounded-xl shadow transition whitespace-nowrap">
+                        Pakua APK 📲
+                    </a>
+                </div>
+            </div>
+
+            <div id="loading" class="text-center py-10 space-y-2">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-600 border-t-transparent"></div>
+                <p class="text-xs text-slate-500 font-medium">Inapakia habari...</p>
+            </div>
+
+            <div id="emptyFeed" class="hidden text-center py-12 bg-white rounded-2xl border border-slate-200 space-y-2 p-4">
+                <div class="text-3xl">🔍</div>
+                <h3 class="text-xs font-bold text-slate-700">Hakuna Habari Iliyopatikana</h3>
+                <p id="emptyFeedText" class="text-[11px] text-slate-400">Jaribu kutafuta tena.</p>
+            </div>
+
+            <!-- NEWS FEED -->
+            <div id="newsFeed" class="space-y-4"></div>
+
+        </main>
+
+        <!-- BOX 1: TANGAZO LA BIASHARA KUTEMBEA CHINI (STICKY BOTTOM BANNER) -->
+        <div id="businessBannerBox" class="hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900 text-white border-t border-slate-700 p-2 shadow-2xl">
+            <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+                <span class="bg-emerald-500 text-slate-950 font-black text-[9px] px-2 py-0.5 rounded whitespace-nowrap uppercase">Biashara</span>
+                <marquee id="businessBannerText" behavior="scroll" direction="left" scrollamount="3" class="flex-1 min-w-0 text-xs text-slate-200 font-medium">
+                    Karibu upate huduma bora kutoka kwetu!
+                </marquee>
+                <a id="businessBannerLink" href="#" target="_blank" rel="noopener noreferrer" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[10px] px-2.5 py-1 rounded-lg whitespace-nowrap">
+                    Fungua
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 1: HABARI KAMILI -->
+    <div id="newsDetailModal" class="fixed inset-0 bg-white z-50 hidden overflow-y-auto">
+        <div class="max-w-md mx-auto min-h-screen flex flex-col">
+            <div class="relative w-full h-64 bg-slate-900">
+                <img id="detailImage" class="w-full h-full object-cover">
+                <div class="watermark-box">
+                    <span class="watermark-text">KAVISHE NEWS ROOM</span>
+                </div>
+            </div>
+            <div class="p-5 flex-1 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span id="detailCategory" class="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider bg-blue-100 px-2.5 py-1 rounded-md">JUMLA</span>
+                    <button id="detailLikeBtn" onclick="" class="flex items-center gap-1 bg-rose-50 text-rose-600 border border-rose-200 px-3 py-1 rounded-full text-xs font-bold hover:bg-rose-100 transition">
+                        ❤️ <span id="detailLikeCount">0</span> Likes
+                    </button>
+                </div>
+                <h2 id="detailTitle" class="text-lg font-bold text-slate-900 leading-snug"></h2>
+                <p id="detailAuthor" class="text-xs text-blue-600 font-medium italic"></p>
+                <hr class="border-slate-200 my-2">
+                <p id="detailContent" class="text-xs text-slate-700 leading-relaxed whitespace-pre-line"></p>
+            </div>
+            <div class="p-4 bg-slate-50 border-t sticky bottom-0">
+                <button onclick="closeNewsDetail()" class="w-full bg-slate-900 text-white font-bold py-3 rounded-xl text-xs">Rudi Kwenye Habari</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: FEEDBACK -->
+    <div id="feedbackModal" class="fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl p-5 w-full max-w-xs space-y-3 shadow-xl">
+            <h3 class="text-xs font-bold text-slate-900">Tuma Maoni kwa Mwandishi Kavishe</h3>
+            <textarea id="fbMsg" rows="3" placeholder="Andika maoni yako..." class="w-full bg-slate-50 border p-2 text-xs rounded-lg"></textarea>
+            <div class="flex gap-2">
+                <button onclick="closeFeedbackModal()" class="flex-1 bg-slate-200 text-slate-700 font-bold py-2 rounded-lg text-xs">Ghairi</button>
+                <button onclick="submitFeedback()" class="flex-1 bg-blue-600 text-white font-bold py-2 rounded-lg text-xs">Tuma</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDvEyLYbxPBS1q_eigerzK8IGd48M0tuLw",
+            authDomain: "kavishe-news-room.firebaseapp.com",
+            projectId: "kavishe-news-room",
+            storageBucket: "kavishe-news-room.firebasestorage.app",
+            messagingSenderId: "939462200150",
+            appId: "1:939462200150:web:674d14e4afc6ccd3d424f7"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let currentUser = null;
+        let adsData = {};
+        let newsList = [];
+        let activeCategory = 'Zote';
+        let searchQuery = '';
+        let initialLoadDone = false;
+
+        window.onload = function() {
+            loadAdsAlways(); // Soma matangazo hata kabla ya kuingia
+            const savedUser = localStorage.getItem("kavishe_user");
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                checkUserStatusAndLoadApp();
+            }
+        };
+
+        function switchAuthTab(tab) {
+            if (tab === 'login') {
+                document.getElementById('loginForm').classList.remove('hidden');
+                document.getElementById('registerForm').classList.add('hidden');
+                document.getElementById('tabLoginBtn').className = "flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-blue-600 shadow-sm transition";
+                document.getElementById('tabRegisterBtn').className = "flex-1 py-1.5 text-xs font-semibold text-slate-500 rounded-lg transition";
+            } else {
+                document.getElementById('registerForm').classList.remove('hidden');
+                document.getElementById('loginForm').classList.add('hidden');
+                document.getElementById('tabRegisterBtn').className = "flex-1 py-1.5 text-xs font-bold rounded-lg bg-white text-blue-600 shadow-sm transition";
+                document.getElementById('tabLoginBtn').className = "flex-1 py-1.5 text-xs font-semibold text-slate-500 rounded-lg transition";
+            }
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+            if (!email) return alert("Tafadhali ingiza barua pepe yako!");
+
+            const userId = email.replace(/[^a-zA-Z0-9]/g, "_");
+            const userDoc = await db.collection("users").doc(userId).get();
+
+            if (!userDoc.exists) {
+                alert("Akaunti haijapatikana! Tafadhali jisajili kwanza.");
+                switchAuthTab('register');
+                document.getElementById("regEmail").value = email;
+                return;
+            }
+
+            currentUser = userDoc.data();
+            localStorage.setItem("kavishe_user", JSON.stringify(currentUser));
+            checkUserStatusAndLoadApp();
+        }
+
+        async function handleRegister() {
+            const name = document.getElementById("regName").value.trim();
+            const email = document.getElementById("regEmail").value.trim().toLowerCase();
+            const phone = document.getElementById("regPhone").value.trim();
+
+            if (!name || !email || !phone) return alert("Tafadhali jaza sehemu zote!");
+
+            const userId = email.replace(/[^a-zA-Z0-9]/g, "_");
+            const userData = {
+                id: userId,
+                name: name,
+                email: email,
+                phone: phone,
+                status: 'active',
+                createdAt: new Date().toISOString()
+            };
+
+            await db.collection("users").doc(userId).set(userData);
+            localStorage.setItem("kavishe_user", JSON.stringify(userData));
+            currentUser = userData;
+            checkUserStatusAndLoadApp();
+        }
+
+        function checkUserStatusAndLoadApp() {
+            db.collection("users").doc(currentUser.id).onSnapshot(doc => {
+                if (doc.exists) {
+                    const data = doc.data();
+                    if (data.status === 'blocked') {
+                        document.getElementById("authScreen").classList.add("hidden");
+                        document.getElementById("mainApp").classList.add("hidden");
+                        document.getElementById("blockedScreen").classList.remove("hidden");
+                        return;
+                    }
+                }
+
+                document.getElementById("authScreen").classList.add("hidden");
+                document.getElementById("blockedScreen").classList.add("hidden");
+                document.getElementById("mainApp").classList.remove("hidden");
+                document.getElementById("userDisplayHeader").innerText = "Karibu, " + currentUser.name;
+
+                loadAdsAndNews();
+                checkAndAutoFetchNews(); // Angalia kama ni wakati wa kuvuta habari mpya kiotomatiki
+            });
+        }
+
+        function playNotificationSound() {
+            const audio = document.getElementById("newsAudio");
+            if (audio) audio.play().catch(e => {});
+        }
+
+        function logout() {
+            localStorage.removeItem("kavishe_user");
+            location.reload();
+        }
+
+        function filterCategory(catName) {
+            activeCategory = catName;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if(btn.innerText.toLowerCase() === catName.toLowerCase()) {
+                    btn.className = "cat-btn bg-blue-600 text-white text-[11px] font-bold px-3 py-1 rounded-full whitespace-nowrap transition";
+                } else {
+                    btn.className = "cat-btn bg-slate-700 text-slate-300 text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap transition";
+                }
+            });
+            renderNewsFeed();
+        }
+
+        function handleSearch() {
+            searchQuery = document.getElementById("searchInput").value.trim().toLowerCase();
+            document.getElementById("clearSearchBtn").classList.toggle("hidden", searchQuery === '');
+            renderNewsFeed();
+        }
+
+        function clearSearch() {
+            document.getElementById("searchInput").value = "";
+            searchQuery = "";
+            document.getElementById("clearSearchBtn").classList.add("hidden");
+            renderNewsFeed();
+        }
+
+        // MFUMO WA KUSOMA MATANGAZO YOTE BILA KUFELI
+        function loadAdsAlways() {
+            db.collection("advertisements").onSnapshot(snapshot => {
+                adsData = {};
+                snapshot.forEach(doc => { 
+                    adsData[doc.id] = doc.data(); 
+                });
+
+                // 1. BOX 2: TANGAZO LA KULIPIA NJE YA APP (JUU YA LOGIN)
+                const box2 = adsData['scrollamount2'] || adsData['box2'] || Object.values(adsData).find(a => a.type === 'box2');
+                if (box2) {
+                    if(box2.title) document.getElementById('outerAdTitle').innerText = box2.title;
+                    if(box2.description) document.getElementById('outerAdDesc').innerText = box2.description;
+                    document.getElementById('outerAdLink').href = box2.targetUrl || '#';
+                    document.getElementById('outerAdBox').classList.remove('hidden');
+                }
+
+                // 2. BOX 3: TANGAZO LA KULIPIA NDANI YA DASHBOARD (TEXT KUTEMBEA JUU)
+                const box3 = adsData['payment_inner'] || adsData['box3'] || Object.values(adsData).find(a => a.type === 'box3');
+                if (box3) {
+                    document.getElementById('innerAdText').innerText = box3.title || 'Lipia huduma ya Premium kuendelea kupata habari!';
+                    document.getElementById('innerAdLink').href = box3.targetUrl || '#';
+                    document.getElementById('innerAdBox').classList.remove('hidden');
+                }
+
+                // 3. BOX 4: TANGAZO LA APP ZANGU + LINK (CHINI YA KULIPIA NDANI)
+                const box4 = adsData['my_apps_apk'] || adsData['box4'] || Object.values(adsData).find(a => a.type === 'box4');
+                if (box4) {
+                    if(box4.title) document.getElementById('box4Title').innerText = box4.title;
+                    if(box4.description) document.getElementById('box4Desc').innerText = box4.description;
+                    if(box4.bannerUrl) document.getElementById('box4Icon').src = box4.bannerUrl;
+                    document.getElementById('box4Link').href = box4.targetUrl || '#';
+                    document.getElementById('box4Container').classList.remove('hidden');
+                }
+
+                // 4. BOX 1: TANGAZO LA BIASHARA KUTEMBEA CHINI
+                const box1 = adsData['business_banner'] || ['scrollamount 2'] || adsData['box1'] || Object.values(adsData).find(a => a.type === 'box1');
+                if (box1) {
+                    document.getElementById('businessBannerText').innerText = box1.title || 'Karibu upate huduma bora kutoka kwetu!';
+                    document.getElementById('businessBannerLink').href = box1.targetUrl || '#';
+                    document.getElementById('businessBannerBox').classList.remove('hidden');
+                }
+            });
+        }
+
+        function loadAdsAndNews() {
+            db.collection("news").orderBy("createdAt", "desc").onSnapshot(snapshot => {
+                document.getElementById('loading').classList.add('hidden');
+                const newNewsList = [];
+                snapshot.forEach(doc => {
+                    const item = doc.data();
+                    item.id = doc.id;
+                    newNewsList.push(item);
+                });
+
+                if (initialLoadDone && newNewsList.length > newsList.length) {
+                    playNotificationSound();
+                }
+
+                newsList = newNewsList;
+                initialLoadDone = true;
+                renderNewsFeed();
+            });
+        }
+
+        function renderNewsFeed() {
+            const container = document.getElementById('newsFeed');
+            const emptyFeed = document.getElementById('emptyFeed');
+            container.innerHTML = "";
+
+            let filtered = newsList;
+
+            if(activeCategory !== 'Zote') {
+                filtered = filtered.filter(n => (n.category || '').toLowerCase() === activeCategory.toLowerCase());
+            }
+
+            if(searchQuery !== '') {
+                filtered = filtered.filter(n => 
+                    (n.title || '').toLowerCase().includes(searchQuery) ||
+                    (n.content || '').toLowerCase().includes(searchQuery)
+                );
+            }
+
+            if(filtered.length === 0) {
+                emptyFeed.classList.remove('hidden');
+                return;
+            } else {
+                emptyFeed.classList.add('hidden');
+            }
+
+            filtered.forEach(item => {
+                const catTag = item.category ? item.category.toUpperCase() : 'JUMLA';
+                const likeCount = item.likes || 0;
+                
+                let html = `
+                    <div class="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-200/80 hover:shadow-md transition">
+                        <div onclick="openNewsDetail('${item.id}')" class="relative w-full h-48 bg-slate-200 cursor-pointer">
+                            <img src="${item.imageUrl || 'https://via.placeholder.com/400x200'}" class="w-full h-full object-cover">
+                            <div class="watermark-box">
+                                <span class="watermark-text">KAVISHE NEWS</span>
+                            </div>
+                        </div>
+                        <div class="p-4 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[9px] font-extrabold text-blue-700 uppercase bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                                    📌 ${catTag}
+                                </span>
+                                <button onclick="handleLike('${item.id}', event)" class="flex items-center gap-1 text-slate-500 hover:text-rose-600 text-xs font-bold transition">
+                                    ❤️ <span>${likeCount}</span>
+                                </button>
+                            </div>
+
+                            <h3 onclick="openNewsDetail('${item.id}')" class="text-sm font-bold text-slate-900 leading-snug cursor-pointer">${item.title}</h3>
+                            <p class="text-[11px] text-slate-500 font-medium italic">${item.authorTagline || ''}</p>
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML += html;
+            });
+        }
+
+        async function handleLike(newsId, event) {
+            if(event) event.stopPropagation();
+            const newsRef = db.collection("news").doc(newsId);
+            await db.runTransaction(async (transaction) => {
+                const doc = await transaction.get(newsRef);
+                if (doc.exists) {
+                    const currentLikes = doc.data().likes || 0;
+                    transaction.update(newsRef, { likes: currentLikes + 1 });
+                }
+            });
+        }
+
+        function openNewsDetail(id) {
+            const item = newsList.find(n => n.id === id);
+            if (!item) return;
+
+            document.getElementById('detailImage').src = item.imageUrl || 'https://via.placeholder.com/400x200';
+            document.getElementById('detailCategory').innerText = item.category ? item.category.toUpperCase() : 'JUMLA';
+            document.getElementById('detailTitle').innerText = item.title;
+            document.getElementById('detailAuthor').innerText = item.authorTagline || '';
+            document.getElementById('detailContent').innerText = item.content;
+            document.getElementById('detailLikeCount').innerText = item.likes || 0;
+            document.getElementById('detailLikeBtn').onclick = () => handleLike(item.id);
+
+            document.getElementById('newsDetailModal').classList.remove('hidden');
+        }
+
+        function closeNewsDetail() { document.getElementById('newsDetailModal').classList.add('hidden'); }
+        
+        function openFeedbackModal() { document.getElementById('feedbackModal').classList.remove('hidden'); }
+        function closeFeedbackModal() { document.getElementById('feedbackModal').classList.add('hidden'); }
+
+        // --- AUTO-FETCH YA HABARI MPYA (INAANZA KILA USER AKIINGIA APP, IKIWA MUDA UMEFIKA) ---
+
+        // Dakika ngapi zipite kabla ya kuvuta tena (epuka kuvuta kila sekunde kwa kila user)
+        const AUTO_FETCH_INTERVAL_MINUTES = 20;
+
+        // Vyanzo vya habari (RSS feeds) - vinafanana na vile admin panel
+        const NEWS_SOURCES = [
+            { id: "bbc_sw",       name: "BBC Swahili",  rss: "https://www.bbc.com/swahili/index.xml" },
+            { id: "mwananchi_tz", name: "Mwananchi TZ", rss: "https://www.mwananchi.co.tz/service/rss/mw/2733734/feed.rss" },
+            { id: "taifaleo_ke",  name: "Taifa Leo KE", rss: "https://taifaleo.nation.co.ke/feed" },
+            { id: "dw_sw",        name: "DW Swahili",   rss: "https://rss.dw.com/rdf/rss-sw-all" },
+            { id: "voa_sw",       name: "VOA Swahili",  rss: "https://www.voaswahili.com/api/zkjqiq_yiq" },
+            { id: "un_sw",        name: "UN Habari (Swahili)", rss: "https://news.un.org/sw/rss.xml" }
+        ];
+
+        // Jina la ofisi litakalotumika kwa habari zote zilizovutwa kiotomatiki
+        const AGGREGATED_NEWS_BYLINE = "Ofisi ya Habari - Kavishe News Room";
+
+        const CATEGORY_KEYWORDS = {
+            "Michezo": ["mpira", "ligi", "bao", "timu", "mchezaji", "ubingwa", "olimpiki", "kandanda"],
+            "Siasa": ["rais", "bunge", "uchaguzi", "chama", "waziri", "serikali", "sera"],
+            "Teknolojia": ["teknolojia", "simu", "programu", "ai", "mtandao", "kompyuta"],
+            "Burudani": ["muziki", "filamu", "msanii", "sinema", "burudani"]
+        };
+
+        function guessCategory(text) {
+            const lower = (text || "").toLowerCase();
+            for (const cat in CATEGORY_KEYWORDS) {
+                if (CATEGORY_KEYWORDS[cat].some(word => lower.includes(word))) return cat;
+            }
+            return "Kimataifa";
+        }
+
+        function stripHtml(html) {
+            const tmp = document.createElement("div");
+            tmp.innerHTML = html || "";
+            return (tmp.textContent || tmp.innerText || "").trim();
+        }
+
+        async function fetchRssAsJson(rssUrl) {
+            const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
+            const res = await fetch(proxyUrl);
+            if (!res.ok) throw new Error("Imeshindikana kuvuta: " + rssUrl);
+            const data = await res.json();
+            if (data.status !== "ok") throw new Error("Chanzo hakijasoma vizuri: " + rssUrl);
+            return data.items || [];
+        }
+
+        // Inajaribu "kuchukua zamu" ya kuvuta - user wa kwanza tu anayefika baada ya muda
+        // kupita ndiye anayeruhusiwa kuvuta, ili wasivute wote kwa pamoja
+        async function claimAutoFetchSlot() {
+            const settingsRef = db.collection("settings").doc("admin_config");
+            try {
+                return await db.runTransaction(async (transaction) => {
+                    const doc = await transaction.get(settingsRef);
+                    const data = doc.exists ? doc.data() : {};
+                    const lastFetch = data.lastFetchAt ? new Date(data.lastFetchAt).getTime() : 0;
+                    const now = Date.now();
+                    const minutesPassed = (now - lastFetch) / 60000;
+
+                    if (minutesPassed < AUTO_FETCH_INTERVAL_MINUTES) {
+                        return { claimed: false, settings: data };
+                    }
+
+                    // Chukua zamu mara moja ili user mwingine asianze kuvuta pia
+                    transaction.set(settingsRef, { lastFetchAt: new Date().toISOString() }, { merge: true });
+                    return { claimed: true, settings: data };
+                });
+            } catch (e) {
+                console.warn("Imeshindwa kuangalia zamu ya auto-fetch:", e);
+                return { claimed: false, settings: {} };
+            }
+        }
+
+        async function checkAndAutoFetchNews() {
+            const { claimed } = await claimAutoFetchSlot();
+            if (!claimed) return; // Bado si wakati, au mtumiaji mwingine tayari anavuta
+
+            for (const src of NEWS_SOURCES) {
+                try {
+                    const items = await fetchRssAsJson(src.rss);
+                    for (const item of items.slice(0, 6)) {
+                        const link = item.link || item.guid || "";
+                        if (!link) continue;
+
+                        const existing = await db.collection("news").where("sourceLink", "==", link).limit(1).get();
+                        if (!existing.empty) continue;
+
+                        let title = item.title || "Habari Mpya";
+                        // Tunachukua maandishi marefu zaidi kati ya "content" (mara nyingi ndio kamili/pana zaidi)
+                        // na "description" (mara nyingi ni ufupisho tu wa chanzo)
+                        const rawFull = stripHtml(item.content || "");
+                        const rawDesc = stripHtml(item.description || "");
+                        let content = (rawFull.length > rawDesc.length ? rawFull : rawDesc) || title;
+                        let imageUrl = item.thumbnail || item.enclosure?.link || "https://via.placeholder.com/400x200";
+
+                        await db.collection("news").add({
+                            title: title,
+                            category: guessCategory(title + " " + content),
+                            authorTagline: AGGREGATED_NEWS_BYLINE,
+                            imageUrl: imageUrl,
+                            content: content,
+                            likes: 0,
+                            isFetched: true,
+                            sourceLink: link, // ya ndani tu, kuzuia kurudia - haionekani kwa user
+                            createdAt: new Date().toISOString()
+                        });
+                    }
+                } catch (e) {
+                    console.warn(`Auto-fetch imeshindwa kwa chanzo ${src.name}:`, e);
+                }
+            }
+        }
+
+        function submitFeedback() {
+            const msg = document.getElementById('fbMsg').value.trim();
+            if (!msg) return alert("Tafadhali andika maoni yako!");
+
+            db.collection("feedbacks").add({
+                userName: currentUser.name,
+                userEmail: currentUser.email,
+                message: msg,
+                createdAt: new Date().toISOString()
+            }).then(() => {
+                alert("Asante! Maoni yako yamefika kwa Mwandishi Kavishe.");
+                document.getElementById('fbMsg').value = "";
+                closeFeedbackModal();
+            });
+        }
+    </script>
+</body>
+</html>
